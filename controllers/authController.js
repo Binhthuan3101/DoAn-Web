@@ -1,16 +1,53 @@
-const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
-const { getPool, sql } = require("../config/db");
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const { eq, sql } = require('drizzle-orm');
+const { getDb, schema } = require('../config/db');
+
+const { users } = schema;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const signToken = (user) =>
+  jwt.sign(
+    {
+      userId: user.UserID,
+      email: user.Email,
+      fullName: user.FullName,
+      role: user.Role || 'customer',
+    },
+    process.env.JWT_SECRET,
+    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+  );
+
+const formatUser = (user) => ({
+  userId: user.UserID,
+  fullName: user.FullName,
+  email: user.Email,
+  phone: user.Phone || '',
+  address: user.Address || '',
+  role: user.Role || 'customer',
+});
 
 const register = async (req, res) => {
   try {
-    const { fullName, email, phone, password, address } = req.body;
+    const fullName = String(req.body.fullName || '').trim();
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const phone = String(req.body.phone || '').trim();
+    const address = String(req.body.address || '').trim();
+    const password = String(req.body.password || '');
 
     if (!fullName || !email || !password) {
       return res.status(400).json({
         success: false,
         data: null,
-        message: "Vui lòng nhập đầy đủ Họ tên, Email và Mật khẩu",
+        message: 'Vui lòng nhập đầy đủ Họ tên, Email và Mật khẩu',
+      });
+    }
+
+    if (!EMAIL_REGEX.test(email)) {
+      return res.status(400).json({
+        success: false,
+        data: null,
+        message: 'Địa chỉ email không hợp lệ',
       });
     }
 
@@ -18,187 +55,221 @@ const register = async (req, res) => {
       return res.status(400).json({
         success: false,
         data: null,
-        message: "Mật khẩu phải có ít nhất 6 ký tự",
+        message: 'Mật khẩu phải có ít nhất 6 ký tự',
       });
     }
 
-    const pool = await getPool();
+    const db = await getDb();
 
-    // Kiểm tra email đã tồn tại chưa
-    const checkEmail = await pool
-      .request()
-      .input("email", sql.NVarChar, email)
-      .query("SELECT UserID FROM Users WHERE Email = @email");
+    const existing = await db
+      .select({ UserID: users.UserID })
+      .from(users)
+      .where(sql`LOWER(${users.Email}) = ${email}`);
 
-    if (checkEmail.recordset.length > 0) {
-      return res.status(400).json({
+    if (existing.length > 0) {
+      return res.status(409).json({
         success: false,
         data: null,
-        message: "Email này đã được sử dụng",
+        message: 'Email này đã được sử dụng',
       });
     }
 
-    // Hash mật khẩu
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Thêm user mới
-    const result = await pool
-      .request()
-      .input("fullName", sql.NVarChar, fullName)
-      .input("email", sql.NVarChar, email)
-      .input("phone", sql.NVarChar, phone || null)
-      .input("address", sql.NVarChar, address || null)
-      .input("password", sql.NVarChar, hashedPassword).query(`
-        INSERT INTO Users (FullName, Email, Phone, Address, Password)
-        OUTPUT INSERTED.UserID, INSERTED.FullName, INSERTED.Email
-        VALUES (@fullName, @email, @phone, @address, @password)
-      `);
+    const [user] = await db
+      .insert(users)
+      .output({
+        UserID: users.UserID,
+        FullName: users.FullName,
+        Email: users.Email,
+        Phone: users.Phone,
+        Address: users.Address,
+        Role: users.Role,
+      })
+      .values({
+        FullName: fullName,
+        Email: email,
+        Phone: phone || null,
+        Address: address || null,
+        Password: hashedPassword,
+      });
 
-    const user = result.recordset[0];
-
-    // Tạo token
-    const token = jwt.sign(
-      {
-        userId: user.UserID,
-        email: user.Email,
-        fullName: user.FullName,
-      },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES_IN || "7d" },
-    );
+    const token = signToken(user);
 
     res.status(201).json({
       success: true,
       data: {
         token,
-        user: {
-          userId: user.UserID,
-          fullName: user.FullName,
-          email: user.Email,
-          role: "customer",
-        },
+        user: formatUser(user),
       },
-      message: "Đăng ký thành công!",
+      message: 'Đăng ký tài khoản thành công!',
     });
   } catch (error) {
-    console.error("Lỗi register:", error);
+    console.error('Lỗi register:', error);
     res.status(500).json({
       success: false,
       data: null,
-      message: "Lỗi server khi đăng ký",
+      message: 'Lỗi server khi đăng ký',
     });
   }
 };
 
 const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const password = String(req.body.password || '');
 
     if (!email || !password) {
       return res.status(400).json({
         success: false,
         data: null,
-        message: "Vui lòng nhập Email và Mật khẩu",
+        message: 'Vui lòng nhập Email và Mật khẩu',
       });
     }
 
-    const pool = await getPool();
+    const db = await getDb();
 
-    const result = await pool.request().input("email", sql.NVarChar, email)
-      .query(`
-    SELECT UserID, FullName, Email, Password, Phone, Address, Role
-    FROM Users
-    WHERE Email = @email
-  `);
+    const [user] = await db
+      .select({
+        UserID: users.UserID,
+        FullName: users.FullName,
+        Email: users.Email,
+        Password: users.Password,
+        Phone: users.Phone,
+        Address: users.Address,
+        Role: users.Role,
+      })
+      .from(users)
+      .where(sql`LOWER(${users.Email}) = ${email}`);
 
-    if (result.recordset.length === 0) {
+    if (!user) {
       return res.status(401).json({
         success: false,
         data: null,
-        message: "Email hoặc mật khẩu không đúng",
+        message: 'Email hoặc mật khẩu không đúng',
       });
     }
 
-    const user = result.recordset[0];
-
-    // So sánh mật khẩu
-    const isMatch = await bcrypt.compare(password, user.Password);
+    const isMatch = user.Password && (await bcrypt.compare(password, user.Password));
     if (!isMatch) {
       return res.status(401).json({
         success: false,
         data: null,
-        message: "Email hoặc mật khẩu không đúng",
+        message: 'Email hoặc mật khẩu không đúng',
       });
     }
 
-    // Tạo token
-    const token = jwt.sign(
-      {
-        userId: user.UserID,
-        email: user.Email,
-        fullName: user.FullName,
-        role: user.Role || "customer",
-      },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES_IN || "7d" },
-    );
+    const token = signToken(user);
 
     res.json({
       success: true,
       data: {
         token,
-        user: {
-          userId: user.UserID,
-          fullName: user.FullName,
-          email: user.Email,
-          phone: user.Phone,
-          address: user.Address,
-          role: user.Role || "customer",
-        },
+        user: formatUser(user),
       },
-      message: "Đăng nhập thành công!",
+      message: 'Đăng nhập thành công!',
     });
   } catch (error) {
-    console.error("Lỗi login:", error);
+    console.error('Lỗi login:', error);
     res.status(500).json({
       success: false,
       data: null,
-      message: "Lỗi server khi đăng nhập",
+      message: 'Lỗi server khi đăng nhập',
     });
   }
 };
 
-// Lấy thông tin user hiện tại (dùng token)
 const getMe = async (req, res) => {
   try {
-    const pool = await getPool();
-    const result = await pool
-      .request()
-      .input("userId", sql.Int, req.user.userId).query(`
-        SELECT UserID, FullName, Email, Phone, Address
-        FROM Users
-        WHERE UserID = @userId
-      `);
+    const db = await getDb();
+    const [user] = await db
+      .select({
+        UserID: users.UserID,
+        FullName: users.FullName,
+        Email: users.Email,
+        Phone: users.Phone,
+        Address: users.Address,
+        Role: users.Role,
+      })
+      .from(users)
+      .where(eq(users.UserID, req.user.userId));
 
-    if (result.recordset.length === 0) {
+    if (!user) {
       return res.status(404).json({
         success: false,
         data: null,
-        message: "Không tìm thấy người dùng",
+        message: 'Không tìm thấy người dùng',
       });
     }
 
     res.json({
       success: true,
-      data: result.recordset[0],
-      message: "Lấy thông tin thành công",
+      data: formatUser(user),
+      message: 'Lấy thông tin thành công',
     });
   } catch (error) {
-    console.error("Lỗi getMe:", error);
+    console.error('Lỗi getMe:', error);
     res.status(500).json({
       success: false,
       data: null,
-      message: "Lỗi server",
+      message: 'Lỗi server',
+    });
+  }
+};
+
+const updateMe = async (req, res) => {
+  try {
+    const fullName = String(req.body.fullName || '').trim();
+    const phone = String(req.body.phone || '').trim();
+    const address = String(req.body.address || '').trim();
+
+    if (!fullName) {
+      return res.status(400).json({
+        success: false,
+        data: null,
+        message: 'Họ tên không được để trống',
+      });
+    }
+
+    const db = await getDb();
+    const [updated] = await db
+      .update(users)
+      .set({
+        FullName: fullName,
+        Phone: phone || null,
+        Address: address || null,
+      })
+      .output({
+        inserted: {
+          UserID: users.UserID,
+          FullName: users.FullName,
+          Email: users.Email,
+          Phone: users.Phone,
+          Address: users.Address,
+          Role: users.Role,
+        },
+      })
+      .where(eq(users.UserID, req.user.userId));
+
+    if (!updated) {
+      return res.status(404).json({
+        success: false,
+        data: null,
+        message: 'Không tìm thấy người dùng',
+      });
+    }
+
+    res.json({
+      success: true,
+      data: formatUser(updated.inserted),
+      message: 'Cập nhật thông tin cá nhân thành công',
+    });
+  } catch (error) {
+    console.error('Lỗi updateMe:', error);
+    res.status(500).json({
+      success: false,
+      data: null,
+      message: 'Lỗi server khi cập nhật thông tin',
     });
   }
 };
@@ -207,4 +278,5 @@ module.exports = {
   register,
   login,
   getMe,
+  updateMe,
 };

@@ -3,250 +3,367 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Admin – NovaTech</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <title>Quản trị — NovaTech Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style type="text/tailwindcss">
+      @theme {
+        --color-ink: #060a12;
+        --color-surface: #0b1220;
+        --color-panel: #101a2e;
+        --color-elevated: #15223b;
+        --color-line: #1f2d47;
+        --color-neon: #22d3ee;
+        --color-gold: #fbbf24;
+        --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+      }
+    </style>
+    <link rel="stylesheet" href="/css/style.css" />
   </head>
-  <body class="bg-slate-950 text-slate-200 min-h-screen">
-    <header
-      class="border-b border-slate-800 bg-slate-900 px-6 py-4 flex justify-between items-center"
-    >
-      <h1 class="text-xl font-bold text-cyan-400">NovaTech Admin</h1>
-      <a
-        href="/"
-        class="text-sm text-slate-400 hover:text-white cursor-pointer"
-      >
-        ← Về cửa hàng
-      </a>
-    </header>
-
-    <main class="max-w-6xl mx-auto p-6">
-      <div class="flex justify-between items-center mb-6">
-        <h2 class="text-2xl font-bold">Quản lý sản phẩm</h2>
-        <button
-          onclick="openForm()"
-          class="cursor-pointer px-4 py-2 bg-cyan-400 text-slate-900 font-bold rounded-lg hover:bg-cyan-300"
-        >
-          + Thêm sản phẩm
-        </button>
+  <body class="text-slate-100 antialiased min-h-screen">
+    <!-- Loading / Auth Guard Screen -->
+    <div id="authGuardScreen" class="fixed inset-0 z-[100] bg-ink flex items-center justify-center p-6">
+      <div id="authGuardContent" class="text-center space-y-4 max-w-md">
+        <div class="w-12 h-12 mx-auto rounded-2xl border-2 border-cyan-400/30 border-t-cyan-400 animate-spin"></div>
+        <p class="text-sm text-slate-300">Đang xác thực quyền quản trị...</p>
       </div>
+    </div>
 
-      <div class="overflow-x-auto border border-slate-800 rounded-xl">
-        <table class="w-full text-sm">
-          <thead class="bg-slate-900 text-slate-400">
-            <tr>
-              <th class="text-left p-3">ID</th>
-              <th class="text-left p-3">Tên</th>
-              <th class="text-left p-3">Danh mục</th>
-              <th class="text-right p-3">Giá</th>
-              <th class="text-right p-3">Kho</th>
-              <th class="text-center p-3">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody id="productTable"></tbody>
-        </table>
-      </div>
-    </main>
+    <!-- Admin Shell -->
+    <div id="adminShell" class="hidden min-h-screen flex flex-col lg:flex-row">
+      <!-- Mobile Sidebar Overlay -->
+      <div id="sidebarOverlay" onclick="toggleSidebar(false)" class="fixed inset-0 bg-black/60 z-40 hidden lg:hidden"></div>
 
-    <!-- Modal Form -->
-    <div
-      id="formModal"
-      class="fixed inset-0 bg-black/70 hidden items-center justify-center p-4 z-50"
-    >
-      <div
-        class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg p-6"
+      <!-- Sidebar -->
+      <aside
+        id="sidebar"
+        class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 glass-strong border-r border-white/10 flex flex-col -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0"
       >
-        <h3 id="formTitle" class="text-xl font-bold mb-4">Thêm sản phẩm</h3>
-        <form onsubmit="saveProduct(event)" class="space-y-3">
-          <input type="hidden" id="productId" />
-          <input
-            id="ProductName"
-            required
-            placeholder="Tên sản phẩm"
-            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"
-          />
-          <textarea
-            id="Description"
-            placeholder="Mô tả"
-            rows="2"
-            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"
-          ></textarea>
-          <div class="grid grid-cols-2 gap-3">
-            <input
-              id="Price"
-              type="number"
-              required
-              min="0"
-              step="1000"
-              placeholder="Giá"
-              class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"
-            />
-            <input
-              id="Stock"
-              type="number"
-              required
-              min="0"
-              placeholder="Tồn kho"
-              class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"
-            />
+        <div class="h-16 px-5 border-b border-white/10 flex items-center justify-between">
+          <a href="/" class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+              <svg class="w-4 h-4 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 2L4 14h7l-1 8 10-12h-7l1-8z"/></svg>
+            </div>
+            <div>
+              <p class="text-sm font-black leading-none"><span class="text-cyan-400">NOVA</span><span class="text-white">TECH</span></p>
+              <p class="text-[10px] font-semibold uppercase tracking-widest text-amber-300 mt-0.5">Admin Panel</p>
+            </div>
+          </a>
+          <button onclick="toggleSidebar(false)" class="lg:hidden text-slate-400 hover:text-white text-xl cursor-pointer">×</button>
+        </div>
+
+        <nav class="p-3.5 space-y-1.5 flex-1">
+          <button data-tab="dashboard" onclick="switchTab('dashboard')" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+            Tổng quan
+          </button>
+          <button data-tab="products" onclick="switchTab('products')" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+            Sản phẩm
+          </button>
+          <button data-tab="orders" onclick="switchTab('orders')" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+            Đơn hàng
+            <span id="sidebarPendingBadge" class="hidden ml-auto text-[10px] px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-bold">0</span>
+          </button>
+          <button data-tab="categories" onclick="switchTab('categories')" class="tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+            Danh mục
+          </button>
+        </nav>
+
+        <div class="p-3.5 border-t border-white/10 space-y-2">
+          <div class="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/5">
+            <div id="adminAvatar" class="w-8 h-8 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 text-xs font-extrabold flex items-center justify-center shrink-0">A</div>
+            <div class="min-w-0">
+              <p id="adminName" class="text-xs font-bold text-white truncate">Admin</p>
+              <p id="adminEmail" class="text-[11px] text-slate-400 truncate">admin@novatech.vn</p>
+            </div>
           </div>
-          <input
-            id="ImageURL"
-            placeholder="URL ảnh"
-            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"
-          />
-          <select
-            id="CategoryID"
-            required
-            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"
-          >
-            <option value="">-- Chọn danh mục --</option>
-          </select>
-          <div class="flex gap-3 pt-2">
-            <button
-              type="button"
-              onclick="closeForm()"
-              class="flex-1 border border-slate-600 rounded-lg py-2 cursor-pointer"
-            >
-              Huỷ
+          <div class="grid grid-cols-2 gap-2">
+            <a href="/" class="text-center text-xs font-semibold py-2 px-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 transition">
+              ← Cửa hàng
+            </a>
+            <button onclick="adminLogout()" class="cursor-pointer text-xs font-semibold py-2 px-2 rounded-xl bg-rose-500/12 hover:bg-rose-500/20 text-rose-300 transition">
+              Đăng xuất
             </button>
-            <button
-              type="submit"
-              class="flex-1 bg-cyan-400 text-slate-900 font-bold rounded-lg py-2 cursor-pointer"
-            >
-              Lưu
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Area -->
+      <div class="flex-1 min-w-0 flex flex-col">
+        <!-- Top Header -->
+        <header class="sticky top-0 z-30 glass border-b border-white/10 h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3 min-w-0">
+            <button onclick="toggleSidebar(true)" aria-label="Mở menu" class="lg:hidden p-2 -ml-2 rounded-xl hover:bg-white/10 text-slate-200 cursor-pointer">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
+            <h1 id="pageTitle" class="text-lg sm:text-xl font-black text-white truncate">Tổng quan hệ thống</h1>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              onclick="refreshCurrentTab()"
+              class="cursor-pointer px-3.5 py-2 rounded-xl border border-white/12 bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              <span class="hidden sm:inline">Làm mới</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Content Views -->
+        <main class="p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+          <!-- TAB: DASHBOARD -->
+          <section id="tab-dashboard" class="space-y-6">
+            <div id="kpiGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"></div>
+
+            <div class="grid lg:grid-cols-12 gap-5">
+              <!-- Orders Status Breakdown -->
+              <div class="lg:col-span-5 rounded-2xl border border-white/10 bg-panel p-5">
+                <h2 class="font-bold text-white mb-4">Phân bố trạng thái đơn hàng</h2>
+                <div id="statusBreakdown" class="space-y-3.5"></div>
+              </div>
+
+              <!-- Recent Orders -->
+              <div class="lg:col-span-7 rounded-2xl border border-white/10 bg-panel overflow-hidden">
+                <div class="px-5 py-4 border-b border-white/8 flex items-center justify-between">
+                  <h2 class="font-bold text-white">Đơn hàng gần đây</h2>
+                  <button onclick="switchTab('orders')" class="cursor-pointer text-xs text-cyan-300 hover:underline font-semibold">Xem tất cả →</button>
+                </div>
+                <div id="recentOrdersTable" class="overflow-x-auto"></div>
+              </div>
+            </div>
+
+            <!-- Stock Monitor -->
+            <div class="rounded-2xl border border-white/10 bg-panel overflow-hidden">
+              <div class="px-5 py-4 border-b border-white/8 flex items-center justify-between">
+                <div>
+                  <h2 class="font-bold text-white">Tình trạng tồn kho</h2>
+                  <p class="text-xs text-slate-400">Ưu tiên theo dõi các sản phẩm số lượng thấp</p>
+                </div>
+                <button onclick="switchTab('products')" class="cursor-pointer text-xs text-cyan-300 hover:underline font-semibold">Quản lý kho →</button>
+              </div>
+              <div id="lowStockList" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4"></div>
+            </div>
+          </section>
+
+          <!-- TAB: PRODUCTS -->
+          <section id="tab-products" class="hidden space-y-5">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2.5 flex-1">
+                <div class="relative flex-1 min-w-[200px] max-w-sm">
+                  <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+                  <input id="prodSearch" oninput="renderProductsTable()" placeholder="Tìm theo tên sản phẩm..." class="w-full bg-panel border border-white/12 rounded-xl pl-10 pr-3 py-2 text-sm text-white" />
+                </div>
+                <select id="prodCatFilter" onchange="renderProductsTable()" class="cursor-pointer bg-panel border border-white/12 rounded-xl px-3.5 py-2 text-sm text-slate-100">
+                  <option value="">Tất cả danh mục</option>
+                </select>
+                <select id="prodStockFilter" onchange="renderProductsTable()" class="cursor-pointer bg-panel border border-white/12 rounded-xl px-3.5 py-2 text-sm text-slate-100">
+                  <option value="all">Tất cả kho</option>
+                  <option value="low">Sắp hết (≤ 5)</option>
+                  <option value="out">Hết hàng (0)</option>
+                </select>
+              </div>
+              <button
+                onclick="openProductForm()"
+                class="cursor-pointer px-4 py-2.5 bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-extrabold rounded-xl text-sm shadow-lg shadow-cyan-500/20 flex items-center justify-center gap-2 shrink-0 transition"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                <span>Thêm sản phẩm</span>
+              </button>
+            </div>
+
+            <div class="rounded-2xl border border-white/10 bg-panel overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                  <thead class="bg-slate-950/60 text-slate-400 text-xs uppercase tracking-wider">
+                    <tr>
+                      <th class="text-left p-4">Sản phẩm</th>
+                      <th class="text-left p-4">Danh mục</th>
+                      <th class="text-right p-4">Giá bán</th>
+                      <th class="text-center p-4">Tồn kho</th>
+                      <th class="text-right p-4">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody id="productTable" class="divide-y divide-white/8"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB: ORDERS -->
+          <section id="tab-orders" class="hidden space-y-5">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div class="relative flex-1 max-w-sm">
+                <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+                <input id="orderSearch" oninput="renderOrdersTable()" placeholder="Tìm mã đơn, tên KH, số điện thoại..." class="w-full bg-panel border border-white/12 rounded-xl pl-10 pr-3 py-2 text-sm text-white" />
+              </div>
+              <div id="orderFilterTabs" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <div class="rounded-2xl border border-white/10 bg-panel overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                  <thead class="bg-slate-950/60 text-slate-400 text-xs uppercase tracking-wider">
+                    <tr>
+                      <th class="text-left p-4">Mã đơn</th>
+                      <th class="text-left p-4">Khách hàng</th>
+                      <th class="text-left p-4">Ngày đặt</th>
+                      <th class="text-right p-4">Tổng tiền</th>
+                      <th class="text-center p-4">Trạng thái</th>
+                      <th class="text-right p-4">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ordersTable" class="divide-y divide-white/8"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB: CATEGORIES -->
+          <section id="tab-categories" class="hidden space-y-5">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <h2 class="font-bold text-white text-lg">Danh sách danh mục</h2>
+                <p class="text-xs text-slate-400">Không thể xóa danh mục đang chứa sản phẩm</p>
+              </div>
+              <button
+                onclick="openCategoryForm()"
+                class="cursor-pointer px-4 py-2.5 bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-extrabold rounded-xl text-sm shadow-lg shadow-cyan-500/20 flex items-center gap-2 shrink-0 transition"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                <span>Thêm danh mục</span>
+              </button>
+            </div>
+            <div id="categoryGrid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <!-- Product Form Modal -->
+    <div id="productModal" data-modal="productModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+      <div class="glass-strong border border-white/12 rounded-3xl w-full max-w-2xl max-h-[92vh] overflow-y-auto p-6 sm:p-7 modal-animate shadow-2xl">
+        <div class="flex justify-between items-center mb-5">
+          <h3 id="productFormTitle" class="text-xl font-black text-white">Thêm sản phẩm mới</h3>
+          <button onclick="closeModal('productModal')" class="cursor-pointer w-8 h-8 rounded-full bg-white/8 hover:bg-white/15 flex items-center justify-center text-xl">×</button>
+        </div>
+
+        <form onsubmit="saveProduct(event)" class="grid md:grid-cols-12 gap-5">
+          <input type="hidden" id="productId" />
+          <div class="md:col-span-7 space-y-3.5">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Tên sản phẩm *</label>
+              <input id="ProductName" required placeholder="VD: MacBook Air M3 13 inch" class="w-full bg-slate-950/70 border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Giá bán (VNĐ) *</label>
+                <input id="Price" type="number" required min="0" step="1000" placeholder="25990000" class="w-full bg-slate-950/70 border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Tồn kho *</label>
+                <input id="Stock" type="number" required min="0" step="1" placeholder="10" class="w-full bg-slate-950/70 border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Danh mục *</label>
+              <select id="CategoryID" required class="w-full bg-slate-950/70 border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white">
+                <option value="">-- Chọn danh mục --</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">URL hình ảnh</label>
+              <input id="ImageURL" oninput="updateImagePreview(this.value)" placeholder="https://..." class="w-full bg-slate-950/70 border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Mô tả chi tiết</label>
+              <textarea id="Description" rows="3" placeholder="Thông số nổi bật, cấu hình, bảo hành..." class="w-full bg-slate-950/70 border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white"></textarea>
+            </div>
+          </div>
+
+          <div class="md:col-span-5 flex flex-col justify-between gap-4">
+            <div>
+              <p class="text-xs font-medium text-slate-300 mb-1.5">Xem trước ảnh</p>
+              <div class="rounded-2xl overflow-hidden border border-white/10 bg-slate-950/70 aspect-[4/3] flex items-center justify-center">
+                <img id="imagePreview" alt="Xem trước ảnh" class="w-full h-full object-cover" />
+              </div>
+              <p class="text-[11px] text-slate-400 mt-2">Hỗ trợ liên kết ảnh bắt đầu bằng <code class="text-cyan-300">https://</code> hoặc đường dẫn nội bộ.</p>
+            </div>
+
+            <div class="space-y-2">
+              <div id="productFormError" class="hidden rounded-xl bg-rose-500/15 border border-rose-400/30 px-3 py-2 text-xs text-rose-200"></div>
+              <div class="flex gap-2.5">
+                <button type="button" onclick="closeModal('productModal')" class="cursor-pointer flex-1 border border-white/15 rounded-xl py-2.5 text-sm font-medium text-slate-200 hover:bg-white/5 transition">Hủy</button>
+                <button id="saveProductBtn" type="submit" class="cursor-pointer flex-[1.4] bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-extrabold rounded-xl py-2.5 text-sm transition">Lưu sản phẩm</button>
+              </div>
+            </div>
           </div>
         </form>
       </div>
     </div>
 
-    <script>
-      const user = JSON.parse(localStorage.getItem("user") || "null");
-      const token = localStorage.getItem("token");
+    <!-- Category Form Modal -->
+    <div id="categoryModal" data-modal="categoryModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+      <div class="glass-strong border border-white/12 rounded-3xl w-full max-w-md p-6 modal-animate shadow-2xl">
+        <div class="flex justify-between items-center mb-4">
+          <h3 id="categoryFormTitle" class="text-xl font-black text-white">Thêm danh mục</h3>
+          <button onclick="closeModal('categoryModal')" class="cursor-pointer w-8 h-8 rounded-full bg-white/8 hover:bg-white/15 flex items-center justify-center text-xl">×</button>
+        </div>
+        <form onsubmit="saveCategory(event)" class="space-y-3.5">
+          <input type="hidden" id="catEditId" />
+          <div id="categoryFormError" class="hidden rounded-xl bg-rose-500/15 border border-rose-400/30 px-3 py-2 text-xs text-rose-200"></div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Tên danh mục *</label>
+            <input id="CategoryName" required placeholder="VD: Tablet, Âm thanh..." class="w-full bg-slate-950/70 border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Mô tả</label>
+            <textarea id="CategoryDescription" rows="3" placeholder="Mô tả ngắn về nhóm sản phẩm..." class="w-full bg-slate-950/70 border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white"></textarea>
+          </div>
+          <div class="flex gap-2.5 pt-1">
+            <button type="button" onclick="closeModal('categoryModal')" class="cursor-pointer flex-1 border border-white/15 rounded-xl py-2.5 text-sm font-medium text-slate-200">Hủy</button>
+            <button type="submit" class="cursor-pointer flex-1 bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-extrabold rounded-xl py-2.5 text-sm">Lưu danh mục</button>
+          </div>
+        </form>
+      </div>
+    </div>
 
-      if (!token || !user || user.role !== "admin") {
-        alert("Bạn không có quyền truy cập trang Admin");
-        window.location.href = "/";
-      }
-      const API = "/api";
-      let categories = [];
+    <!-- Order Detail Modal -->
+    <div id="orderDetailModal" data-modal="orderDetailModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+      <div class="glass-strong border border-white/12 rounded-3xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 modal-animate shadow-2xl">
+        <div class="flex justify-between items-center mb-4">
+          <h3 id="orderModalTitle" class="text-xl font-black text-white">Chi tiết đơn hàng</h3>
+          <button onclick="closeModal('orderDetailModal')" class="cursor-pointer w-8 h-8 rounded-full bg-white/8 hover:bg-white/15 flex items-center justify-center text-xl">×</button>
+        </div>
+        <div id="orderModalBody" class="space-y-4"></div>
+      </div>
+    </div>
 
-      function formatPrice(n) {
-        return new Intl.NumberFormat("vi-VN", {
-          style: "currency",
-          currency: "VND",
-        }).format(n);
-      }
+    <!-- Confirm Modal -->
+    <div id="confirmModal" data-modal="confirmModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4 z-[60]">
+      <div class="glass-strong border border-white/12 rounded-3xl w-full max-w-sm p-6 text-center modal-animate shadow-2xl">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-rose-500/15 text-rose-400 flex items-center justify-center mb-3">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+        </div>
+        <h3 id="confirmTitle" class="text-lg font-bold text-white">Xác nhận thao tác</h3>
+        <p id="confirmMessage" class="text-sm text-slate-300 mt-1.5 mb-5"></p>
+        <div class="flex gap-2.5">
+          <button onclick="closeModal('confirmModal')" class="cursor-pointer flex-1 py-2.5 rounded-xl border border-white/15 text-sm font-medium text-slate-200 hover:bg-white/5">Hủy</button>
+          <button id="confirmActionBtn" class="cursor-pointer flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold text-sm">Xác nhận</button>
+        </div>
+      </div>
+    </div>
 
-      async function loadCategories() {
-        const res = await fetch(API + "/categories");
-        const json = await res.json();
-        categories = json.data || [];
-        const sel = document.getElementById("CategoryID");
-        sel.innerHTML =
-          '<option value="">-- Chọn danh mục --</option>' +
-          categories
-            .map(
-              (c) =>
-                `<option value="${c.CategoryID}">${c.CategoryName}</option>`,
-            )
-            .join("");
-      }
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-[90] flex flex-col gap-2.5 max-w-sm w-[calc(100%-2.5rem)] pointer-events-none"></div>
 
-      async function loadProducts() {
-        const res = await fetch(API + "/products");
-        const json = await res.json();
-        const list = json.data || [];
-        document.getElementById("productTable").innerHTML =
-          list
-            .map(
-              (p) => `
-        <tr class="border-t border-slate-800 hover:bg-slate-900/50">
-          <td class="p-3">${p.ProductID}</td>
-          <td class="p-3 font-medium text-white">${p.ProductName}</td>
-          <td class="p-3">${p.CategoryName || ""}</td>
-          <td class="p-3 text-right text-amber-400">${formatPrice(p.Price)}</td>
-          <td class="p-3 text-right">${p.Stock}</td>
-          <td class="p-3 text-center space-x-2">
-            <button onclick='editProduct(${JSON.stringify(p)})' class="cursor-pointer text-cyan-400 hover:underline">Sửa</button>
-            <button onclick="removeProduct(${p.ProductID})" class="cursor-pointer text-red-400 hover:underline">Xóa</button>
-          </td>
-        </tr>
-      `,
-            )
-            .join("") ||
-          '<tr><td colspan="6" class="p-6 text-center text-slate-500">Chưa có sản phẩm</td></tr>';
-      }
-
-      function openForm() {
-        document.getElementById("formTitle").textContent = "Thêm sản phẩm";
-        document.getElementById("productId").value = "";
-        document.getElementById("ProductName").value = "";
-        document.getElementById("Description").value = "";
-        document.getElementById("Price").value = "";
-        document.getElementById("Stock").value = "0";
-        document.getElementById("ImageURL").value = "";
-        document.getElementById("CategoryID").value = "";
-        const m = document.getElementById("formModal");
-        m.classList.remove("hidden");
-        m.classList.add("flex");
-      }
-
-      function closeForm() {
-        const m = document.getElementById("formModal");
-        m.classList.add("hidden");
-        m.classList.remove("flex");
-      }
-
-      function editProduct(p) {
-        document.getElementById("formTitle").textContent =
-          "Sửa sản phẩm #" + p.ProductID;
-        document.getElementById("productId").value = p.ProductID;
-        document.getElementById("ProductName").value = p.ProductName;
-        document.getElementById("Description").value = p.Description || "";
-        document.getElementById("Price").value = p.Price;
-        document.getElementById("Stock").value = p.Stock;
-        document.getElementById("ImageURL").value = p.ImageURL || "";
-        document.getElementById("CategoryID").value = p.CategoryID;
-        const m = document.getElementById("formModal");
-        m.classList.remove("hidden");
-        m.classList.add("flex");
-      }
-
-      async function saveProduct(e) {
-        e.preventDefault();
-        const id = document.getElementById("productId").value;
-        const body = {
-          ProductName: document.getElementById("ProductName").value.trim(),
-          Description: document.getElementById("Description").value.trim(),
-          Price: Number(document.getElementById("Price").value),
-          Stock: Number(document.getElementById("Stock").value),
-          ImageURL: document.getElementById("ImageURL").value.trim(),
-          CategoryID: Number(document.getElementById("CategoryID").value),
-        };
-        const url = id ? `${API}/products/${id}` : `${API}/products`;
-        const method = id ? "PUT" : "POST";
-        const res = await fetch(url, {
-          method,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
-        const json = await res.json();
-        if (!json.success) return alert(json.message);
-        closeForm();
-        loadProducts();
-        alert(json.message);
-      }
-
-      async function removeProduct(id) {
-        if (!confirm("Xác nhận xóa sản phẩm #" + id + "?")) return;
-        const res = await fetch(`${API}/products/${id}`, { method: "DELETE" });
-        const json = await res.json();
-        alert(json.message);
-        if (json.success) loadProducts();
-      }
-
-      loadCategories().then(loadProducts);
-    </script>
+    <script src="/js/admin.js"></script>
   </body>
 </html>

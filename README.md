@@ -9,13 +9,14 @@ Website thương mại điện tử (B2C) bán laptop, smartphone và phụ ki�
 
 ## Công nghệ sử dụng
 
-| Tầng     | Công nghệ                            |
-| -------- | ------------------------------------ |
-| Backend  | Node.js, Express.js                  |
-| Database | Microsoft SQL Server (`mssql`)       |
-| Frontend | HTML5, Tailwind CSS, JavaScript ES6+ |
-| Bảo mật  | bcryptjs, JSON Web Token (JWT)       |
-| Khác     | dotenv, cors, nodemon                |
+| Tầng     | Công nghệ                                       |
+| -------- | ----------------------------------------------- |
+| Backend  | Node.js, Express.js 5                           |
+| Database | Microsoft SQL Server + **Drizzle ORM** (`drizzle-orm/node-mssql`) |
+| Frontend | HTML5, Tailwind CSS v4, CSS3, JavaScript ES6+   |
+| Font     | Be Vietnam Pro (tối ưu tiếng Việt)              |
+| Bảo mật  | bcryptjs, JSON Web Token (JWT), Admin RBAC      |
+| Khác     | dotenv, cors, nodemon                           |
 
 ---
 
@@ -23,20 +24,23 @@ Website thương mại điện tử (B2C) bán laptop, smartphone và phụ ki�
 
 ### Phía khách hàng
 
-- Trang chủ, danh sách sản phẩm (tìm kiếm, lọc danh mục, sắp xếp)
-- Xem chi tiết sản phẩm
-- Giỏ hàng (localStorage), đặt hàng
-- Đăng ký / Đăng nhập / Đăng xuất
-- Xem đơn hàng của tôi (khi đã đăng nhập)
-- Trang Giới thiệu, Liên hệ
+- Trang chủ hiện đại với banner Hero, sản phẩm tâm điểm, danh mục nổi bật và dải cam kết dịch vụ
+- Danh sách sản phẩm: tìm kiếm theo thời gian thực, lọc danh mục, lọc mức giá, sắp xếp, skeleton loading & ảnh dự phòng tự động
+- Xem chi tiết sản phẩm trong modal trực quan, chọn số lượng, Mua ngay hoặc Thêm vào giỏ
+- Giỏ hàng trượt (slide-over drawer) với thanh tiến trình **miễn phí giao hàng**, tự đồng bộ giá & tồn kho mới nhất
+- Danh sách yêu thích (Wishlist)
+- Thanh toán COD với tóm tắt đơn hàng, xác nhận đơn hàng thành công (SQL Transaction trừ tồn kho an toàn)
+- Đăng ký / Đăng nhập / Đăng xuất, xem & cập nhật thông tin cá nhân (`PUT /api/auth/me`)
+- Xem lịch sử đơn hàng của tôi có lọc theo trạng thái
+- Trang Giới thiệu, Liên hệ và đăng ký nhận khuyến mãi
 
-### Phía Admin
+### Phía Admin (`/admin.html`)
 
-- Đăng nhập với `Role = admin`
-- **Thêm** sản phẩm
-- **Sửa** sản phẩm
-- **Xóa** sản phẩm (chặn xóa nếu sản phẩm đã có trong đơn hàng)
-- Nút **Admin** chỉ hiện trên header khi tài khoản là admin
+- Xác thực JWT & kiểm tra `Role = admin` cả ở **frontend lẫn backend**
+- **Tổng quan (Dashboard)**: KPI doanh thu, đơn hàng, sản phẩm, người dùng, biểu đồ trạng thái đơn, đơn gần đây & cảnh báo tồn kho thấp
+- **Quản lý sản phẩm (CRUD)**: tìm kiếm, lọc danh mục/tồn kho, xem trước ảnh trực tiếp, chặn xóa sản phẩm đã có trong đơn hàng
+- **Quản lý đơn hàng**: xem chi tiết đơn, tìm kiếm, lọc theo trạng thái, cập nhật trạng thái (tự động hoàn kho khi hủy đơn)
+- **Quản lý danh mục (CRUD)**: thêm/sửa/xóa (chặn xóa khi danh mục đang chứa sản phẩm)
 
 ---
 
@@ -45,26 +49,34 @@ Website thương mại điện tử (B2C) bán laptop, smartphone và phụ ki�
 ```
 tech-shop/
 ├── config/
-│   └── db.js              # Kết nối SQL Server
+│   └── db.js                   # Kết nối SQL Server + Drizzle ORM client
+├── db/
+│   └── schema.js               # Schema 5 bảng Drizzle MSSQL
 ├── controllers/
-│   ├── productController.js
-│   ├── orderController.js
-│   ├── authController.js
-│   └── categoryController.js
-├── routes/
-│   ├── productRoutes.js
-│   ├── orderRoutes.js
-│   ├── authRoutes.js
-│   └── categoryRoutes.js
+│   ├── adminController.js      # Thống kê Dashboard Admin (Drizzle)
+│   ├── authController.js       # Đăng ký, đăng nhập, hồ sơ cá nhân (Drizzle)
+│   ├── categoryController.js   # CRUD danh mục (Drizzle)
+│   ├── orderController.js      # Đặt hàng (transaction), lịch sử & quản lý đơn (Drizzle)
+│   └── productController.js    # CRUD sản phẩm + validate (Drizzle)
 ├── middleware/
-│   └── auth.js            # Xác thực JWT (nếu có)
+│   └── auth.js                 # authenticateToken, optionalAuth, requireAdmin
+├── routes/
+│   ├── adminRoutes.js
+│   ├── authRoutes.js
+│   ├── categoryRoutes.js
+│   ├── orderRoutes.js
+│   └── productRoutes.js
 ├── public/
-│   ├── index.html         # Trang cửa hàng
-│   ├── admin.html         # Trang quản trị (CRUD)
-│   └── js/
-│       └── app.js
+│   ├── css/
+│   │   └── style.css           # Design system & animations
+│   ├── js/
+│   │   ├── app.js              # Logic cửa hàng
+│   │   └── admin.js            # Logic trang quản trị
+│   ├── index.html              # Trang cửa hàng
+│   └── admin.html              # Trang quản trị
+├── drizzle.config.js           # Cấu hình Drizzle Kit (dialect: mssql)
 ├── server.js
-├── .env                   # Không commit lên Git
+├── .env                        # Không commit lên Git
 ├── .gitignore
 ├── package.json
 └── README.md
@@ -78,33 +90,26 @@ tech-shop/
 
 - Node.js (LTS 18+)
 - Microsoft SQL Server + SSMS
-- Git
 
 ### 2. Tạo database
 
-Mở SSMS, chạy script SQL tạo database `TechShop` và các bảng:
+Mở SSMS, tạo database `TechShop` và các bảng:
+`Categories`, `Products`, `Users`, `Orders`, `OrderDetails`.
 
-- `Categories`, `Products`, `Users`, `Orders`, `OrderDetails`
-- (Có thể dùng script seed dữ liệu mẫu 3 danh mục + 6 sản phẩm)
-
-### 3. Clone và cài package
+### 3. Cài đặt và cấu hình `.env`
 
 ```bash
-git clone https://github.com/TEN_GITHUB_CUA_BAN/tech-shop.git
-cd tech-shop
 npm install
 ```
-
-### 4. Cấu hình file `.env`
 
 Tạo file `.env` trong thư mục gốc:
 
 ```env
 PORT=3000
-DB_SERVER=BINHTHUAN310120\SQLEXPRESS06
+DB_SERVER=YOUR_SQL_SERVER
 DB_DATABASE=TechShop
 DB_USER=sa
-DB_PASSWORD=123456
+DB_PASSWORD=your_password
 DB_PORT=1433
 DB_ENCRYPT=false
 DB_TRUST_SERVER_CERTIFICATE=true
@@ -112,24 +117,18 @@ JWT_SECRET=doi_thanh_chuoi_bi_mat_dai
 JWT_EXPIRES_IN=7d
 ```
 
-### 5. Chạy server
+### 4. Chạy server
 
 ```bash
 npm run dev
-```
-
-Hoặc production:
-
-```bash
+# hoặc
 npm start
 ```
-
-### 6. Mở trình duyệt
 
 | Trang            | Địa chỉ                          |
 | ---------------- | -------------------------------- |
 | Cửa hàng         | http://localhost:3000            |
-| **Admin (CRUD)** | http://localhost:3000/admin.html |
+| **Admin**        | http://localhost:3000/admin.html |
 
 ---
 
@@ -142,32 +141,32 @@ USE TechShop;
 UPDATE Users SET Role = N'admin' WHERE Email = N'binhthuan3101@gmail.com';
 ```
 
-Đăng xuất → đăng nhập lại → header hiện nút **Admin**.
+Đăng xuất → đăng nhập lại → header sẽ hiển thị nút **Admin**.
 
 ---
 
-## API chính
+## Danh sách API
 
-| Phương thức | Endpoint             | Mô tả                                   |
-| ----------- | -------------------- | --------------------------------------- |
-| GET         | `/api/products`      | Danh sách SP (`?search=`, `?category=`) |
-| GET         | `/api/products/:id`  | Chi tiết một SP                         |
-| POST        | `/api/products`      | **Thêm** sản phẩm (Admin)               |
-| PUT         | `/api/products/:id`  | **Sửa** sản phẩm (Admin)                |
-| DELETE      | `/api/products/:id`  | **Xóa** sản phẩm (Admin)                |
-| GET         | `/api/categories`    | Danh mục                                |
-| POST        | `/api/auth/register` | Đăng ký                                 |
-| POST        | `/api/auth/login`    | Đăng nhập                               |
-| POST        | `/api/orders`        | Đặt hàng (transaction + trừ tồn kho)    |
-| GET         | `/api/orders/my`     | Đơn hàng của tôi (cần JWT)              |
-
----
-
-## Lưu ý quan trọng
-
-- **Không** commit file `.env` lên GitHub (đã có trong `.gitignore`).
-- Sản phẩm đã nằm trong đơn hàng **không xóa được** (bảo toàn lịch sử).
-- Đặt hàng dùng **SQL Transaction**: đủ tồn kho mới commit, thiếu thì rollback.
+| Phương thức | Endpoint                 | Quyền   | Mô tả                                   |
+| ----------- | ------------------------ | ------- | --------------------------------------- |
+| GET         | `/api/products`          | Public  | Danh sách SP (`?search=`, `?category=`) |
+| GET         | `/api/products/:id`      | Public  | Chi tiết một SP                         |
+| POST        | `/api/products`          | Admin   | Thêm sản phẩm                           |
+| PUT         | `/api/products/:id`      | Admin   | Sửa sản phẩm                            |
+| DELETE      | `/api/products/:id`      | Admin   | Xóa sản phẩm                            |
+| GET         | `/api/categories`        | Public  | Danh mục kèm số lượng SP                |
+| POST        | `/api/categories`        | Admin   | Thêm danh mục                           |
+| PUT         | `/api/categories/:id`    | Admin   | Sửa danh mục                            |
+| DELETE      | `/api/categories/:id`    | Admin   | Xóa danh mục (nếu trống)                |
+| POST        | `/api/auth/register`     | Public  | Đăng ký                                 |
+| POST        | `/api/auth/login`        | Public  | Đăng nhập                               |
+| GET         | `/api/auth/me`           | User    | Lấy thông tin người dùng hiện tại       |
+| PUT         | `/api/auth/me`           | User    | Cập nhật họ tên, SĐT, địa chỉ           |
+| POST        | `/api/orders`            | Public* | Đặt hàng (transaction + khóa tồn kho)   |
+| GET         | `/api/orders/my`         | User    | Đơn hàng của tôi                        |
+| GET         | `/api/orders`            | Admin   | Toàn bộ đơn hàng                        |
+| PUT         | `/api/orders/:id/status` | Admin   | Cập nhật trạng thái đơn                 |
+| GET         | `/api/admin/stats`       | Admin   | Số liệu thống kê tổng quan              |
 
 ---
 
